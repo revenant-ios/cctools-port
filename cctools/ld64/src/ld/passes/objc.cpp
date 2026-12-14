@@ -446,10 +446,33 @@ public:
 	typedef typename A::P::uint_t			pint_t;
 };
 
+// A symbol set to another symbol's address (.set) is a zero-size alias atom whose only fixup is a kindNoneFollowOn to
+// the atom it names. Its content is the content of that atom, so reading or writing objc fields goes through to it.
+static const ld::Atom* followAliasAtom(ld::Internal& state, const ld::Atom* atom)
+{
+	while ( (atom != NULL) && atom->isAlias() ) {
+		const ld::Atom* next = NULL;
+		for (ld::Fixup::iterator fit=atom->fixupsBegin(); fit != atom->fixupsEnd(); ++fit) {
+			if ( fit->kind == ld::Fixup::kindNoneFollowOn ) {
+				if ( fit->binding == ld::Fixup::bindingsIndirectlyBound )
+					next = state.indirectBindingTable[fit->u.bindingIndex];
+				else if ( fit->binding == ld::Fixup::bindingDirectlyBound )
+					next = fit->u.target;
+				break;
+			}
+		}
+		if ( (next == NULL) || (next == atom) )
+			break;
+		atom = next;
+	}
+	return atom;
+}
+
 template <typename A>
 const ld::Atom* ObjCData<A>::getPointerInContent(ld::Internal& state, const ld::Atom* contentAtom, unsigned int offset, uint64_t* addend, bool* isAuthPtr)
 {
 	const ld::Atom* target = NULL;
+	contentAtom = followAliasAtom(state, contentAtom);
 	if ( addend != NULL )
 		*addend = 0;
 	if ( isAuthPtr != NULL )
@@ -480,13 +503,14 @@ const ld::Atom* ObjCData<A>::getPointerInContent(ld::Internal& state, const ld::
 			}
 		}
 	}
-	return target;
+	return followAliasAtom(state, target);
 }
 
 template <typename A>
 void ObjCData<A>::setPointerInContent(ld::Internal& state, const ld::Atom* contentAtom, 
 														unsigned int offset, const ld::Atom* newAtom)
 {
+	contentAtom = followAliasAtom(state, contentAtom);
 	for (ld::Fixup::iterator fit=contentAtom->fixupsBegin(); fit != contentAtom->fixupsEnd(); ++fit) {
 		if ( fit->offsetInAtom == offset ) {
 			switch ( fit->binding ) {
