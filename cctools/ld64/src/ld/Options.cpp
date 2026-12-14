@@ -1299,6 +1299,14 @@ Options::FileInfo Options::findIndirectDylib(const std::string& installName, con
 {
 	FileInfo result(*this);
 
+#ifdef TAPI_SUPPORT
+	if ( hasInlinedTAPIFile(installName) ) {
+		FileInfo inlinedFile(*this, installName.c_str());
+		inlinedFile.isInlined = true;
+		return inlinedFile;
+	}
+#endif /* TAPI_SUPPORT */
+
 	auto lastSlashPos = installName.find_last_of('/');
 	auto pos = ( lastSlashPos != std::string::npos ) ? lastSlashPos + 1 : 0;
 	auto leafName = installName.substr(pos);
