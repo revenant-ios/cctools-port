@@ -7724,8 +7724,8 @@ bool Section<arm>::addRelocFixup(class Parser<arm>& parser, const macho_relocati
 					Atom<arm>* targetAtom = parser.findAtomByAddressOrLocalTargetOfStub(sreloc->r_value(), &offsetInTarget);
 					// check for addend encoded in the section content
                     int64_t addend = (int32_t)contentValue - (int32_t)(sreloc->r_value() - nextRelocValue);
-					int64_t thumbMarker = (int32_t)contentValue - (int32_t)(sreloc->r_value() - srcAddr);
-					if ( targetAtom->isThumb() && (thumbMarker == 1) )
+					bool selfRelative = ( (int32_t)contentValue == (int32_t)(sreloc->r_value() - srcAddr) );
+					if ( targetAtom->isThumb() && ((contentValue & 1) != 0) && !selfRelative )
 						addend -= 1;
 					// if reference to LSDA, add group subordinate fixup
 					if ( targetAtom->contentType() == ld::Atom::typeLSDA ) {
